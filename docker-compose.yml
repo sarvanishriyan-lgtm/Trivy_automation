@@ -1,0 +1,32 @@
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+    environment:
+      - REPORT_PATH=/app/data/scans.jsonl
+    restart: unless-stopped
+
+  # Scanner typically needs host Docker socket + AWS credentials at runtime.
+  scanner:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.scanner
+    profiles:
+      - scan
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - AWS_REGION
+      - AWS_PROFILE
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
+      - ECR_ENV_PREFIXES=staging/,dev/,prod/
+      - REPORT_PATH=/app/data/scans.jsonl
+    command: ["--verbose"]
