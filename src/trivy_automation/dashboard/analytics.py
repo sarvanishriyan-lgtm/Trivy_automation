@@ -95,6 +95,9 @@ def apply_filters(
         if col in out.columns:
             out[col] = out[col].fillna("").astype(str)
     if environments:
+        if "environment" in out.columns:
+            out = out.copy()
+            out["environment"] = out["environment"].fillna("").astype(str)
         out = out[out["environment"].isin(environments)]
     if severities:
         out = out[out["severity"].isin(severities)]

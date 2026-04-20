@@ -1,0 +1,23 @@
+/* Light tweaks on top of Bootstrap dark theme */
+body {
+  letter-spacing: 0.01em;
+}
+
+.navbar-brand {
+  letter-spacing: -0.02em;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--bs-secondary-color);
+}
+
+.card-header {
+  font-weight: 600;
+}
+
+canvas {
+  max-height: 280px;
+}

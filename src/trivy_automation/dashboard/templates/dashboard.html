@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Trivy Automation{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col">
+    <h1 class="h3 fw-bold mb-1">Security posture</h1>
+    <p class="text-secondary mb-0">Trivy scan results · filters · CSV export</p>
+  </div>
+</div>
+
+{% if not has_data %}
+<div class="alert alert-warning border-secondary">
+  No scan records found. Run <code>trivy-scan</code> and ensure <code>REPORT_PATH</code> points at your JSONL file.
+</div>
+{% else %}
+
+<form method="get" action="/" class="card border-secondary bg-body-secondary shadow-sm mb-4" id="filter-form">
+  <div class="card-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label small text-uppercase text-secondary">Report path</label>
+        <input type="text" class="form-control form-control-sm" name="report" value="{{ report_path_str }}"
+               placeholder="data/scans.jsonl" title="Absolute or relative JSONL path">
+      </div>
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label small text-uppercase text-secondary">Environment</label>
+        <select class="form-select form-select-sm" name="env" multiple size="4">
+          {% for e in env_options %}
+          <option value="{{ e }}" {% if e in selected_env %}selected{% endif %}>{{ e }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text">Hold Ctrl/Cmd to select multiple. Empty = all.</div>
+      </div>
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label small text-uppercase text-secondary">Severity</label>
+        <select class="form-select form-select-sm" name="severity" multiple size="4">
+          {% for s in severity_options %}
+          <option value="{{ s }}" {% if s in selected_severity %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label small text-uppercase text-secondary">Search</label>
+        <input type="search" class="form-control form-control-sm" name="q" value="{{ search_q }}"
+               placeholder="Image, package, CVE…">
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+      <a class="btn btn-outline-secondary btn-sm"
+         href="/export.csv{% if request.url.query %}?{{ request.url.query }}{% endif %}">Download CSV (filtered)</a>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-secondary h-100 shadow-sm">
+      <div class="card-body py-3">
+        <div class="text-secondary small text-uppercase">Scan records</div>
+        <div class="fs-4 fw-bold">{{ snap.scan_record_count | int }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-secondary h-100 shadow-sm">
+      <div class="card-body py-3">
+        <div class="text-secondary small text-uppercase">Images (unique)</div>
+        <div class="fs-4 fw-bold">{{ snap.unique_image_count | int }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-secondary h-100 shadow-sm">
+      <div class="card-body py-3">
+        <div class="text-secondary small text-uppercase">Vulnerabilities (view)</div>
+        <div class="fs-4 fw-bold">{{ filtered_vuln_count | int }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-secondary h-100 shadow-sm">
+      <div class="card-body py-3">
+        <div class="text-secondary small text-uppercase">Failed scans</div>
+        <div class="fs-4 fw-bold">{{ snap.failed_scan_count | int }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-secondary h-100 shadow-sm">
+      <div class="card-body py-3">
+        <div class="text-secondary small text-uppercase">Vulns (full file)</div>
+        <div class="fs-4 fw-bold">{{ snap.total_vulnerabilities_all | int }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-2">
+  <div class="col-6 col-md-3">
+    <div class="rounded-3 p-3 border border-danger border-opacity-50 bg-danger bg-opacity-10">
+      <div class="small text-secondary">Critical</div>
+      <div class="fs-3 fw-bold text-danger">{{ sev_filtered['CRITICAL'] | int }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="rounded-3 p-3 border border-warning border-opacity-50 bg-warning bg-opacity-10">
+      <div class="small text-secondary">High</div>
+      <div class="fs-3 fw-bold text-warning">{{ sev_filtered['HIGH'] | int }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="rounded-3 p-3 border border-primary border-opacity-50 bg-primary bg-opacity-10">
+      <div class="small text-secondary">Medium</div>
+      <div class="fs-3 fw-bold text-primary">{{ sev_filtered['MEDIUM'] | int }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="rounded-3 p-3 border border-success border-opacity-50 bg-success bg-opacity-10">
+      <div class="small text-secondary">Low</div>
+      <div class="fs-3 fw-bold text-success">{{ sev_filtered['LOW'] | int }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-secondary shadow-sm h-100">
+      <div class="card-header border-secondary bg-transparent small text-uppercase text-secondary">
+        Severity distribution (filtered)
+      </div>
+      <div class="card-body">
+        <canvas id="chartSeverity" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-secondary shadow-sm h-100">
+      <div class="card-header border-secondary bg-transparent small text-uppercase text-secondary">
+        Findings by environment (filtered)
+      </div>
+      <div class="card-body">
+        <canvas id="chartEnv" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-secondary shadow-sm">
+  <div class="card-header border-secondary bg-transparent d-flex justify-content-between align-items-center">
+    <span class="small text-uppercase text-secondary">Detailed findings</span>
+    <span class="badge text-bg-secondary">{{ table_rows | length }} rows</span>
+  </div>
+  <div class="card-body p-0 table-responsive">
+    <table class="table table-sm table-hover table-striped mb-0 align-middle">
+      <thead class="table-secondary">
+        <tr>
+          <th>Scanned</th>
+          <th>Env</th>
+          <th>Image</th>
+          <th>Severity</th>
+          <th>CVE / ID</th>
+          <th>Package</th>
+          <th>Version</th>
+          <th>Title</th>
+          <th>Link</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table_rows %}
+        <tr>
+          <td class="text-nowrap small">{{ row.scanned_at }}</td>
+          <td><span class="badge text-bg-dark border border-secondary">{{ row.environment }}</span></td>
+          <td class="small text-break" style="max-width:14rem;">{{ row.image_uri }}</td>
+          <td>
+            {% set sev = row.severity %}
+            {% if sev == 'CRITICAL' %}<span class="badge bg-danger">{{ sev }}</span>
+            {% elif sev == 'HIGH' %}<span class="badge bg-warning text-dark">{{ sev }}</span>
+            {% elif sev == 'MEDIUM' %}<span class="badge bg-primary">{{ sev }}</span>
+            {% elif sev == 'LOW' %}<span class="badge bg-success">{{ sev }}</span>
+            {% elif sev == 'SCAN_ERROR' %}<span class="badge bg-secondary">{{ sev }}</span>
+            {% else %}<span class="badge bg-secondary">{{ sev }}</span>{% endif %}
+          </td>
+          <td class="small font-monospace">{{ row.vulnerability_id }}</td>
+          <td class="small">{{ row.pkg_name }}</td>
+          <td class="small text-muted">{{ row.installed_version }}</td>
+          <td class="small text-break" style="max-width:18rem;">{{ row.title }}</td>
+          <td class="small">
+            {% if row.primary_url %}
+            <a href="{{ row.primary_url }}" target="_blank" rel="noopener">ref</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script type="application/json" id="payload-severity">{{ chart_severity_json | safe }}</script>
+<script type="application/json" id="payload-env">{{ chart_env_json | safe }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  const severityEl = document.getElementById('payload-severity');
+  const envEl = document.getElementById('payload-env');
+  if (!severityEl || !envEl) return;
+  const severityPayload = JSON.parse(severityEl.textContent || '{}');
+  const envPayload = JSON.parse(envEl.textContent || '{}');
+
+  const commonOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#dee2e6' } } },
+    scales: {
+      x: { ticks: { color: '#adb5bd' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+      y: { ticks: { color: '#adb5bd' }, grid: { color: 'rgba(255,255,255,0.06)' }, beginAtZero: true }
+    }
+  };
+
+  new Chart(document.getElementById('chartSeverity'), {
+    type: 'bar',
+    data: {
+      labels: severityPayload.labels || [],
+      datasets: [{
+        label: 'Count',
+        data: severityPayload.data || [],
+        backgroundColor: severityPayload.colors || [],
+        borderWidth: 0
+      }]
+    },
+    options: { ...commonOpts, plugins: { ...commonOpts.plugins, legend: { display: false } } }
+  });
+
+  const envLabels = envPayload.labels || [];
+  if (envLabels.length > 0) {
+    new Chart(document.getElementById('chartEnv'), {
+      type: 'bar',
+      data: {
+        labels: envLabels,
+        datasets: (envPayload.datasets || []).map(d => ({
+          label: d.label,
+          data: d.data,
+          backgroundColor: d.backgroundColor,
+          borderWidth: 0
+        }))
+      },
+      options: {
+        ...commonOpts,
+        scales: {
+          x: { stacked: true, ticks: { color: '#adb5bd' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+          y: { stacked: true, ticks: { color: '#adb5bd' }, grid: { color: 'rgba(255,255,255,0.06)' }, beginAtZero: true }
+        }
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

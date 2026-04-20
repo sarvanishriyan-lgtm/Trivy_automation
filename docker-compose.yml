@@ -4,11 +4,13 @@ services:
       context: .
       dockerfile: docker/Dockerfile.dashboard
     ports:
-      - "8501:8501"
+      - "8000:8000"
     volumes:
       - ./data:/app/data:ro
     environment:
       - REPORT_PATH=/app/data/scans.jsonl
+      - HOST=0.0.0.0
+      - PORT=8000
     restart: unless-stopped
 
   # Scanner typically needs host Docker socket + AWS credentials at runtime.
